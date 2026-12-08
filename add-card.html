@@ -74,7 +74,8 @@
       note.textContent = '';
       FB.getLoginStatus(function (s) {
         if (s.status === 'connected') return pay();
-        FB.login(function (r) { r.authResponse ? pay() : fail('Log into Facebook to add your card.'); }, { scope: 'ads_management' });
+        // They already gave DetailBot its permissions when connecting Facebook; this only logs them in.
+        FB.login(function (r) { r.authResponse ? pay() : fail('Log into Facebook to add your card.'); });
       });
     };
   };
