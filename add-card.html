@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!--
+  DetailBot "add a card" page. The app opens it in a secure in-app browser as
+  add-card.html?act=<ad account id>&return=<app link>. One tap opens Facebook's own
+  "add payment method" pop-up for that ad account (the card goes to Facebook, never to us),
+  then the page sends the owner back to the app with ?status=done|cancelled|error.
+  Must be served from a domain listed in the Meta app's "Allowed Domains for the JavaScript SDK".
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add your card - DetailBot</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 28px; box-sizing: border-box;
+         background: #0b0b0c; color: #f5f5f5; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  h1 { font-weight: 300; font-size: 30px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.5px; }
+  p { color: #9a9aa2; margin: 0 0 28px; font-size: 15px; }
+  button { width: 100%; border: 0; border-radius: 999px; padding: 16px; font: 600 16px -apple-system, sans-serif; background: #f5f5f5; color: #0b0b0c; }
+  button:disabled { opacity: 0.5; }
+  #note { color: #ff8a8a; font-size: 14px; margin-top: 16px; min-height: 20px; }
+  a { color: #9be7c4; }
+</style>
+</head>
+<body>
+  <h1>Add your card<br>for Facebook ads.</h1>
+  <p>Facebook charges this card for your ads. It goes straight to Facebook; DetailBot never sees it.</p>
+  <button id="go" disabled>Loading…</button>
+  <div id="note"></div>
+  <p style="margin-top:24px;font-size:13px">Trouble? <a id="hub" href="#">Add it on Facebook's billing page instead</a>, then come back to the app.</p>
+
+<script>
+  var APP_ID = '1121918806895282';
+  var params = new URLSearchParams(location.search);
+  var act = (params.get('act') || '').replace(/^act_/, '');
+  var ret = params.get('return') || '';
+  // Only ever send people back into the DetailBot app (same rule as the server's ALLOWED_RETURN).
+  if (!/^(detailerads:\/\/|exps?:\/\/)/.test(ret)) ret = '';
+  var go = document.getElementById('go');
+  var note = document.getElementById('note');
+  document.getElementById('hub').href = 'https://business.facebook.com/billing_hub/payment_settings/?asset_id=' + act;
+  // Facebook's script didn't load (blocked or offline): say so instead of 'Loading…' forever.
+  setTimeout(function () {
+    if (window.FB) return;
+    go.textContent = "Couldn't load Facebook";
+    note.textContent = 'Use the billing page link below.';
+  }, 10000);
+
+  function back(status) {
+    if (!ret) return;
+    location.href = ret + (ret.indexOf('?') < 0 ? '?' : '&') + 'status=' + status;
+  }
+  function fail(text) {
+    note.textContent = text;
+    go.disabled = false;
+    go.textContent = 'Try again';
+  }
+
+  if (!/^\d+$/.test(act)) {
+    go.textContent = 'Back to DetailBot';
+    go.disabled = false;
+    go.onclick = function () { back('error'); };
+    note.textContent = 'This link is missing your ad account. Go back and tap Add a payment method again.';
+  }
+
+  window.fbAsyncInit = function () {
+    FB.init({ appId: APP_ID, version: 'v25.0', xfbml: false });
+    if (!/^\d+$/.test(act)) return;
+    go.disabled = false;
+    go.textContent = 'Add a card';
+    // A tap is needed: phones block pop-ups that don't come from one.
+    go.onclick = function () {
+      go.disabled = true;
+      note.textContent = '';
+      FB.getLoginStatus(function (s) {
+        if (s.status === 'connected') return pay();
+        FB.login(function (r) { r.authResponse ? pay() : fail('Log into Facebook to add your card.'); }, { scope: 'ads_management' });
+      });
+    };
+  };
+
+  function pay() {
+    FB.ui({ method: 'ads_payment', account_id: act, display: 'popup' }, function (r) {
+      // Facebook only fills these in when a card was added. The app checks the account again either way.
+      if (r && (r.funding_source || r.funding_source_details || r.success)) return back('done');
+      if (r && r.error_code) return fail('Facebook said: ' + (r.error_message || 'something went wrong') + '. Try again.');
+      back('cancelled');
+    });
+  }
+</script>
+<script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
+</body>
+</html>
