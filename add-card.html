@@ -80,11 +80,18 @@
     };
   };
 
-  // Closing Facebook's window without adding a card may not call us back:
-  // when they're back on this page, turn the button on again.
-  window.addEventListener('focus', function () {
-    setTimeout(function () { if (go.disabled && window.FB) { go.disabled = false; go.textContent = 'Add a card'; } }, 1500);
-  });
+  // Closing Facebook's window without adding a card doesn't call us back, so watch the
+  // window Facebook opens and turn the button on again once it's closed.
+  var openWindow = window.open;
+  window.open = function () {
+    var w = openWindow.apply(window, arguments);
+    var watch = setInterval(function () {
+      if (w && !w.closed) return;
+      clearInterval(watch);
+      setTimeout(function () { if (go.disabled) { go.disabled = false; go.textContent = 'Add a card'; } }, 1500);
+    }, 700);
+    return w;
+  };
 
   function pay() {
     FB.ui({ method: 'ads_payment', account_id: act, display: 'popup' }, function (r) {
