@@ -80,6 +80,12 @@
     };
   };
 
+  // Closing Facebook's window without adding a card may not call us back:
+  // when they're back on this page, turn the button on again.
+  window.addEventListener('focus', function () {
+    setTimeout(function () { if (go.disabled && window.FB) { go.disabled = false; go.textContent = 'Add a card'; } }, 1500);
+  });
+
   function pay() {
     FB.ui({ method: 'ads_payment', account_id: act, display: 'popup' }, function (r) {
       // Facebook only fills these in when a card was added. The app checks the account again either way.
